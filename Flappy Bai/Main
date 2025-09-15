@@ -1,0 +1,231 @@
+import pygame
+import random
+from pygame.locals import *
+
+pygame.init()
+
+clock = pygame.time.Clock()
+fps = 60
+
+# Constants
+SCREEN_WIDTH = 700
+SCREEN_HEIGHT = 1000
+
+screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+pygame.display.set_caption("Flappy Bai")
+icon = pygame.transform.scale(pygame.image.load("Flappy Bai/assets/filjhon.png").convert_alpha(), (32, 32))
+pygame.display.set_icon(icon)
+
+#game variables
+sky_scroll = 0
+sky_scroll_speed = 2
+ground_scroll = 0
+ground_scroll_speed = 4
+flying = False
+game_over = False
+score = 0
+passed_pipe = False
+pipe_gap = 300
+pipe_interval = 1500
+last_pipe = pygame.time.get_ticks() - pipe_interval
+
+text_font = pygame.font.SysFont(None, 100,  bold = True, italic = True)
+
+#Images
+filjhon_bird = pygame.transform.scale(pygame.image.load("Flappy Bai/assets/filjhon.png").convert_alpha(), (80, 80))
+puno_saging = pygame.transform.scale(pygame.image.load("Flappy Bai/assets/butas.png").convert_alpha(), (100, 600))
+background = pygame.transform.scale(pygame.image.load("Flappy Bai/assets/sky.jpg").convert(), (SCREEN_WIDTH, SCREEN_HEIGHT))
+background2 = pygame.transform.scale(pygame.image.load("Flappy Bai/assets/sky.jpg").convert(), (SCREEN_WIDTH, SCREEN_HEIGHT))
+ground = pygame.image.load("Flappy Bai/assets/ground.png").convert_alpha()
+ground2 = pygame.image.load("Flappy Bai/assets/ground.png").convert_alpha()
+button_img = pygame.transform.scale(pygame.image.load("Flappy Bai/assets/reset.png").convert_alpha(), (100, 100))
+
+def draw_text(text, font, text_col, x, y):
+    img = font.render(text, True, text_col)
+    screen.blit(img, (x, y))
+
+def reset_game():
+    pipe_group.empty()
+    bai.rect.x = 100
+    bai.rect.y = int(SCREEN_HEIGHT / 2)
+    score = 0
+    return score
+
+#button class
+class Button():
+    def __init__(self, x, y, image):
+        self.image = image
+        self.rect = self.image.get_rect()
+        self.rect.topleft = (x, y)
+    
+    def draw(self):
+        
+        clicked = False
+
+        #button press
+        pos = pygame.mouse.get_pos()
+        if self.rect.collidepoint(pos):
+            if pygame.mouse.get_pressed()[0] == 1:
+                clicked = True
+        #draw button
+        screen.blit(self.image, (self.rect.x, self.rect.y))
+
+        return clicked
+
+#player class
+class Bai(pygame.sprite.Sprite):
+    def __init__(self, x, y):
+        pygame.sprite.Sprite.__init__(self)
+        self.image = filjhon_bird
+        self.rect = self.image.get_rect()
+        self.rect.center = [x, y]
+        self.vel = 0
+        self.clicked = False
+
+    def update(self):
+        if flying == True:
+            #gravity
+            self.vel += 0.5
+            if self.vel > 8:
+                self.vel = 8
+            if self.rect.y < 800:
+                self.rect.y += int(self.vel)
+
+        if game_over == False:
+            #jump
+            if pygame.mouse.get_pressed()[0] == 1 and self.clicked == False:
+                self.clicked = True
+                self.vel = -10
+            if pygame.mouse.get_pressed()[0] == 0:
+                self.clicked = False
+
+
+
+            #rotate
+            self.image = pygame.transform.rotate(filjhon_bird, self.vel * -2)
+        else:
+            self.image = pygame.transform.rotate(filjhon_bird, -90)
+
+class Pipe(pygame.sprite.Sprite):
+    def __init__(self, x, y, position):
+        pygame.sprite.Sprite.__init__(self)
+        self.image = puno_saging
+        self.rect = self.image.get_rect()
+        self.scored = False  
+        #position 1 ttop, position-1  bottom
+        self.rect.topleft = [x, y]
+        if position == 1:
+            self.image = pygame.transform.flip(self.image, False, True)
+            self.rect.bottomleft = [x, y - int(pipe_gap / 2)]
+        if position == -1:
+            self.rect.topleft = [x, y + int(pipe_gap / 2)]
+
+    def update(self):
+        if game_over == False:
+            self.rect.x -= ground_scroll_speed
+        if self.rect.right < 0:
+            self.kill()
+
+
+#sprite groups
+bird_group = pygame.sprite.Group()
+pipe_group = pygame.sprite.Group()
+
+bai = Bai(100, int(SCREEN_HEIGHT / 2),)
+bird_group.add(bai)
+
+#button image
+button = Button(SCREEN_WIDTH // 2 - 50, SCREEN_HEIGHT // 2 + 100, button_img)
+
+run = True
+while run:
+
+    clock.tick(fps)
+    
+    #draw background
+    screen.blit(background, (sky_scroll, 0))
+    screen.blit(background2, (sky_scroll + background.get_width(), 0))
+    
+    #draw pipes
+    pipe_group.update()
+    pipe_group.draw(screen)
+
+    screen.blit(ground, (ground_scroll, 525))
+    screen.blit(ground2, (ground_scroll + ground.get_width(), 525))
+   
+    if game_over == False and flying == True:
+        #pipe generation
+        time_now = pygame.time.get_ticks()
+        if time_now - last_pipe > pipe_interval:
+            pipe_random = random.randint(-200, 200)
+            punoTop = Pipe(SCREEN_WIDTH, int(SCREEN_HEIGHT /2) + pipe_random, 1)
+            punoBottom = Pipe(SCREEN_WIDTH, int(SCREEN_HEIGHT /2) + pipe_random, -1)
+            pipe_group.add(punoTop)
+            pipe_group.add(punoBottom)
+            last_pipe = time_now
+        
+        #sky & ground scroll
+        sky_scroll -= sky_scroll_speed 
+        if abs(sky_scroll) > background.get_width():
+            sky_scroll = 0
+        ground_scroll -= ground_scroll_speed
+        if abs(ground_scroll) > ground.get_width():
+            ground_scroll = 0
+
+    #draw bird
+    bird_group.update()
+    bird_group.draw(screen)
+
+    #score
+    for pipe in pipe_group:
+        if pipe.rect.right < bai.rect.left and not pipe.scored and pipe.rect.bottom > bai.rect.top:
+            pipe.scored = True
+            score += 1
+                
+    
+    print(score)
+
+    #game over conditions
+    if pygame.sprite.groupcollide(bird_group, pipe_group, False, False) or bai.rect.top < 0:
+        game_over = True
+        flying = False
+        if button.draw() == True:
+            game_over = False
+            score = reset_game()
+        
+        if pygame.key.get_pressed()[K_SPACE] == True:
+            game_over = False
+            score = reset_game()
+
+    if bai.rect.y > 800:
+        game_over = True
+        flying = False
+        if button.draw() == True:
+            game_over = False
+            score = reset_game()
+        
+        if pygame.key.get_pressed()[K_SPACE] == True:
+            game_over = False
+            score = reset_game()
+
+    
+    for event in pygame.event.get():
+        if event.type == QUIT:
+            run = False
+        if event.type == MOUSEBUTTONDOWN and flying == False and game_over == False:
+            flying = True
+        elif event.type == KEYDOWN and event.key == K_SPACE and flying == False and game_over == False:
+            flying = True
+        
+        if event.type == KEYDOWN and event.key == K_SPACE:
+            bai.vel = -10
+
+
+    if flying == False:
+        draw_text("Flappy Bai", text_font, (0, 0, 0), 170, 180)
+    
+    draw_text(str(score), text_font, (0, 0, 0), int(SCREEN_WIDTH/2 - 20), 280)
+ 
+    pygame.display.update()
+
+pygame.quit()
